@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <title>PCOMAN 2.0 — Estudio de sustentación</title>
+  <meta name="description" content="Entrenador local para estudiar y practicar la sustentación del proyecto PCOMAN 2.0: guion, audio, quiz, preguntas del jurado y simulacro.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Navegación principal">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">P2</div>
+        <div class="brand-copy">
+          <strong>PCOMAN 2.0</strong>
+          <span>Estudio de sustentación</span>
+        </div>
+      </div>
+
+      <div class="sidebar-progress">
+        <div class="sidebar-progress-head">
+          <span>Preparación general</span>
+          <strong id="sidebar-progress-text">0 %</strong>
+        </div>
+        <div class="progress-track" aria-hidden="true">
+          <div class="progress-fill" id="sidebar-progress-bar" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <nav class="nav" id="main-nav">
+        <button class="nav-item is-active" type="button" data-view="home">
+          <span class="nav-num">01</span><span>Inicio</span>
+        </button>
+        <button class="nav-item" type="button" data-view="route">
+          <span class="nav-num">02</span><span>Ruta 2 h</span>
+        </button>
+        <button class="nav-item" type="button" data-view="slides">
+          <span class="nav-num">03</span><span>Diapositivas</span>
+        </button>
+        <button class="nav-item" type="button" data-view="audio">
+          <span class="nav-num">04</span><span>Audio</span>
+        </button>
+        <button class="nav-item" type="button" data-view="practice">
+          <span class="nav-num">05</span><span>Práctica y eco</span>
+        </button>
+        <button class="nav-item" type="button" data-view="quiz">
+          <span class="nav-num">06</span><span>Quiz</span>
+        </button>
+        <button class="nav-item" type="button" data-view="qa">
+          <span class="nav-num">07</span><span>Jurado Q&amp;A</span>
+        </button>
+        <button class="nav-item" type="button" data-view="mock">
+          <span class="nav-num">08</span><span>Simulacro</span>
+        </button>
+        <button class="nav-item" type="button" data-view="cheatsheet">
+          <span class="nav-num">09</span><span>Chuleta</span>
+        </button>
+        <button class="nav-item" type="button" data-view="settings">
+          <span class="nav-num">10</span><span>Ajustes</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="exam-chip">
+          <span>Fecha objetivo</span>
+          <strong>28 dic 2026</strong>
+        </div>
+        <p>Todo el progreso se guarda en este navegador. No necesitas conexión para estudiar.</p>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-copy">
+          <p class="eyebrow">Hospital Santa Teresa de Abancay</p>
+          <h1 id="topbar-title">Inicio</h1>
+        </div>
+        <div class="topbar-meta">
+          <span class="status-pill" id="tts-status">Audio en pausa</span>
+          <span class="date-pill">Sustentación · 20 min</span>
+        </div>
+      </header>
+
+      <main class="view" id="app" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <audio id="sleep-audio" preload="metadata" playsinline></audio>
+
+  <script src="data.js"></script>
+  <script src="extras.js"></script>
+  <script src="quiz.js"></script>
+  <script src="cheats.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
