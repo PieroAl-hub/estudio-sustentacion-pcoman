@@ -4,7 +4,7 @@ window.PCOMANDATA = {
     "subtitle": "Proyecto de Mejora — Hospital Santa Teresa de Abancay",
     "authors": [
       "Piero Lampard Ñaupas Altamirano",
-      "Roits Samir Altamirano Martinez"
+      "Roits Altamirano Martínez"
     ],
     "career": "Ingeniería de Software con Inteligencia Artificial (SENATI)",
     "eventDate": "2026-12-28",
@@ -36,7 +36,7 @@ window.PCOMANDATA = {
       "blocks": [
         {
           "type": "p",
-          "text": "\"Buenos días con todos los miembros del jurado calificador, instructores y compañeros presentes. Somos **Piero Lampard Ñaupas Altamirano** y **Roits Samir Altamirano Martinez** *(o viceversa, según quién inicie)*, estudiantes de la carrera de **Ingeniería de Software con Inteligencia Artificial**, y venimos a presentarles nuestro Proyecto de Mejora titulado: **‘Implementación de un sistema multiplataforma de gestión PCOMAN 2.0 con panel de control en equipos biomédicos en el mantenimiento preventivo y correctivo en el Hospital Santa Teresa de Abancay’**."
+          "text": "\"Buenos días a todos los miembros del jurado, instructores y estudiantes presentes. Somos **Piero Lampard Ñaupas Altamirano** y **Roits Altamirano Martínez**, estudiantes de la carrera de **Ingeniería de Software con Inteligencia Artificial**, y venimos a presentarles nuestro Proyecto de Mejora titulado: **‘Implementación de un sistema multiplataforma de gestión PCOMAN 2.0 con panel de control de equipos biomédicos en el mantenimiento preventivo y correctivo en el Hospital Santa Teresa de Abancay’**."
         },
         {
           "type": "p",
@@ -45,9 +45,9 @@ window.PCOMANDATA = {
       ],
       "keywords": [
         "Piero Lampard Ñaupas Altamirano",
-        "Roits Samir Altamirano Martinez",
+        "Roits Altamirano Martínez",
         "Ingeniería de Software con Inteligencia Artificial",
-        "‘Implementación de un sistema multiplataforma de gestión PCOMAN 2.0 con panel de control en equipos biomédicos en el mantenimiento preventivo y correctivo en el Hospital Santa Teresa de Abancay’"
+        "‘Implementación de un sistema multiplataforma de gestión PCOMAN 2.0 con panel de control de equipos biomédicos en el mantenimiento preventivo y correctivo en el Hospital Santa Teresa de Abancay’"
       ],
       "demo": []
     },

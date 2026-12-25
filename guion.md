@@ -1,6 +1,6 @@
 # Guion de Sustentación — Proyecto de Mejora PCOMAN 2.0
 
-**Integrantes:** Piero Lampard Ñaupas Altamirano y Roits Samir Altamirano Martinez\
+**Integrantes:** Piero Lampard Ñaupas Altamirano y Roits Altamirano Martínez\
 **Carrera:** Ingeniería de Software con Inteligencia Artificial (SENATI)\
 **Empresa:** Hospital Santa Teresa de Abancay\
 **Duración estimada:** 20 minutos totales (10 min por expositor + demo en vivo)
@@ -20,7 +20,7 @@
 
 ### Diapositiva 1: Carátula y saludo de entrada (45 seg)
 
-> "Buenos días con todos los miembros del jurado calificador, instructores y compañeros presentes. Somos **Piero Lampard Ñaupas Altamirano** y **Roits Samir Altamirano Martinez** *(o viceversa, según quién inicie)*, estudiantes de la carrera de **Ingeniería de Software con Inteligencia Artificial**, y venimos a presentarles nuestro Proyecto de Mejora titulado: **‘Implementación de un sistema multiplataforma de gestión PCOMAN 2.0 con panel de control en equipos biomédicos en el mantenimiento preventivo y correctivo en el Hospital Santa Teresa de Abancay’**.
+> "Buenos días a todos los miembros del jurado, instructores y estudiantes presentes. Somos **Piero Lampard Ñaupas Altamirano** y **Roits Altamirano Martínez**, estudiantes de la carrera de **Ingeniería de Software con Inteligencia Artificial**, y venimos a presentarles nuestro Proyecto de Mejora titulado: **‘Implementación de un sistema multiplataforma de gestión PCOMAN 2.0 con panel de control de equipos biomédicos en el mantenimiento preventivo y correctivo en el Hospital Santa Teresa de Abancay’**.
 >
 > Para iniciar con la exposición, comenzaré detallando los datos de la empresa y el diagnóstico del problema encontrado, para luego dar pase a mi compañero con la implementación del sistema, la demostración en vivo y la evaluación económica."
 

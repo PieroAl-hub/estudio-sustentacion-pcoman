@@ -16,14 +16,14 @@
       title: 'Guion completo',
       scope: '14 secciones · 17 min',
       desc: 'Todo el guion en orden, con títulos de diapositiva y pausas entre secciones.',
-      duration: 1031
+      duration: 1027
     },
     a: {
       src: 'audio/bloque-a.mp3',
       title: 'Bloque 1 · Expositor A',
       scope: 'Diapositivas 1–7 · 8 min',
       desc: 'Carátula, empresa, problema, objetivos, marco teórico, fundamentos, DAP y Pareto.',
-      duration: 503
+      duration: 499
     },
     b: {
       src: 'audio/bloque-b.mp3',
@@ -42,6 +42,15 @@
   }
 
   const slides = DATA.slides;
+  const SCRIPT_OVERRIDES_KEY = 'pcoman-sustentacion-textos-v1';
+  const originalScriptTexts = new Map();
+  const scriptTextKey = (slide, kind, index) => `${slide.num}:${kind}:${index}`;
+  slides.forEach((slide) => {
+    (slide.blocks || []).forEach((block, index) => originalScriptTexts.set(scriptTextKey(slide, 'block', index), block.text));
+    (slide.demo || []).forEach((item, index) => originalScriptTexts.set(scriptTextKey(slide, 'demo', index), item));
+  });
+  let scriptOverrides = loadScriptOverrides();
+  applyScriptOverrides();
   const SCRIPT_TOTAL_SECONDS = slides.reduce((sum, slide) => sum + parseDurationSeconds(slide.duration), 0);
   const ALL_QA = [
     ...(DATA.qa || []).map((item) => ({ ...item, tag: 'Guion' })),
@@ -174,7 +183,8 @@
     practiceFragmentIndex: 0,
     qaIndex: clamp(Number(state.qa.index) || 0, 0, Math.max(0, ALL_QA.length - 1)),
     qaRevealed: false,
-    quizResult: null
+    quizResult: null,
+    editingFragment: null
   };
 
   const tts = {
@@ -269,6 +279,90 @@
       fragments.push({ text: `Paso de demo: ${item}`, type: 'demo', demo: true });
     });
     return fragments;
+  }
+
+  function loadScriptOverrides() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(SCRIPT_OVERRIDES_KEY) || '{}');
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+      const clean = {};
+      Object.keys(raw).forEach((key) => {
+        if (typeof raw[key] === 'string' && raw[key].trim()) clean[key] = raw[key];
+      });
+      return clean;
+    } catch (error) {
+      return {};
+    }
+  }
+
+  function saveScriptOverrides() {
+    try {
+      localStorage.setItem(SCRIPT_OVERRIDES_KEY, JSON.stringify(scriptOverrides));
+    } catch (error) {
+      // Sin almacenamiento disponible: las ediciones solo duran esta sesión.
+    }
+  }
+
+  function applyScriptOverrides() {
+    slides.forEach((slide) => {
+      (slide.blocks || []).forEach((block, index) => {
+        const key = scriptTextKey(slide, 'block', index);
+        const base = originalScriptTexts.has(key) ? originalScriptTexts.get(key) : block.text;
+        block.text = Object.prototype.hasOwnProperty.call(scriptOverrides, key) ? scriptOverrides[key] : base;
+      });
+      (slide.demo || []).forEach((item, index) => {
+        const key = scriptTextKey(slide, 'demo', index);
+        const base = originalScriptTexts.has(key) ? originalScriptTexts.get(key) : item;
+        slide.demo[index] = Object.prototype.hasOwnProperty.call(scriptOverrides, key) ? scriptOverrides[key] : base;
+      });
+    });
+  }
+
+  function fragmentTarget(slide, fragmentIndex) {
+    const index = Number(fragmentIndex);
+    if (!Number.isInteger(index) || index < 0) return null;
+    const blocks = slide.blocks || [];
+    if (index < blocks.length) return { kind: 'block', index, key: scriptTextKey(slide, 'block', index) };
+    const demoIndex = index - blocks.length;
+    if (demoIndex >= 0 && demoIndex < (slide.demo || []).length) return { kind: 'demo', index: demoIndex, key: scriptTextKey(slide, 'demo', demoIndex) };
+    return null;
+  }
+
+  function fragmentRawText(slide, fragmentIndex) {
+    const target = fragmentTarget(slide, fragmentIndex);
+    if (!target) return '';
+    return target.kind === 'block'
+      ? (slide.blocks[target.index] && slide.blocks[target.index].text) || ''
+      : (slide.demo[target.index] || '');
+  }
+
+  function isFragmentEdited(slide, fragmentIndex) {
+    const target = fragmentTarget(slide, fragmentIndex);
+    return Boolean(target && Object.prototype.hasOwnProperty.call(scriptOverrides, target.key));
+  }
+
+  function renderScriptEditor(slide, fragmentIndex) {
+    const target = fragmentTarget(slide, fragmentIndex);
+    if (!target) return '';
+    const edited = isFragmentEdited(slide, fragmentIndex);
+    const text = fragmentRawText(slide, fragmentIndex);
+    return `
+      <div class="script-editor-card" data-editor-index="${fragmentIndex}">
+        <div class="script-editor-head">
+          <span class="block-index">${String(fragmentIndex + 1).padStart(2, '0')}</span>
+          <div>
+            <strong>Editar fragmento ${fragmentIndex + 1}</strong>
+            <span>${edited ? 'Versión editada en este navegador' : 'Texto original del guion'}</span>
+          </div>
+        </div>
+        <textarea class="script-editor" data-script-editor rows="6" spellcheck="true">${escapeHtml(text)}</textarea>
+        <p class="script-editor-note">Se guarda en este navegador. La voz de Diapositivas y Práctica leerá este texto; los MP3 de Audio continuo no cambian automáticamente.</p>
+        <div class="script-editor-actions">
+          <button class="btn btn-primary btn-sm" type="button" data-action="save-fragment">Guardar texto</button>
+          <button class="btn btn-secondary btn-sm" type="button" data-action="cancel-edit-fragment">Cancelar</button>
+          ${edited ? '<button class="btn btn-ghost btn-sm" type="button" data-action="restore-fragment">Restaurar original</button>' : ''}
+        </div>
+      </div>`;
   }
 
   function formatClock(totalSeconds) {
@@ -767,6 +861,7 @@
     if (!VIEW_META[view]) view = 'home';
     if (ui.view === 'mock' && view !== 'mock') pauseMockTimer();
     stopAudio();
+    ui.editingFragment = null;
     if (ui.view === 'quiz' && view !== 'quiz') ui.quizResult = null;
 
     if (view === 'slides') {
@@ -818,6 +913,7 @@
   function selectSlide(index) {
     const nextIndex = clamp(index, 0, slides.length - 1);
     stopAudio();
+    ui.editingFragment = null;
     ui.slideIndex = nextIndex;
     state.lastSlide = nextIndex;
     const slide = slides[nextIndex];
@@ -1101,11 +1197,18 @@
         </button>`;
     }).join('');
 
-    const blocksMarkup = (slide.blocks || []).map((block, index) => `
-      <button class="script-block ${block.type === 'bullet' ? 'bullet' : ''} ${index === ui.fragmentIndex ? 'is-active' : ''}" type="button" data-action="fragment-play" data-fragment-index="${index}">
-        <span class="block-index">${String(index + 1).padStart(2, '0')}</span>
-        <span class="block-text">${renderInline(block.text)}</span>
-      </button>`).join('');
+    const blocksMarkup = (slide.blocks || []).map((block, index) => {
+      if (ui.editingFragment === index) return renderScriptEditor(slide, index);
+      const edited = isFragmentEdited(slide, index);
+      return `
+      <div class="script-row">
+        <button class="script-block ${block.type === 'bullet' ? 'bullet' : ''} ${index === ui.fragmentIndex ? 'is-active' : ''}" type="button" data-action="fragment-play" data-fragment-index="${index}">
+          <span class="block-index">${String(index + 1).padStart(2, '0')}</span>
+          <span class="block-text">${renderInline(block.text)}</span>
+        </button>
+        <button class="script-edit-btn ${edited ? 'is-edited' : ''}" type="button" data-action="edit-fragment" data-fragment-index="${index}" title="${edited ? 'Editar fragmento (editado)' : 'Editar fragmento'}" aria-label="Editar fragmento ${index + 1}">✎</button>
+      </div>`;
+    }).join('');
 
     const demoMarkup = (slide.demo || []).length ? `
       <div class="demo-box">
@@ -1113,11 +1216,14 @@
         <ol class="demo-list">
           ${slide.demo.map((item, demoIndex) => {
             const fragmentIndex = (slide.blocks || []).length + demoIndex;
+            if (ui.editingFragment === fragmentIndex) return `<li class="demo-edit-row">${renderScriptEditor(slide, fragmentIndex)}</li>`;
+            const edited = isFragmentEdited(slide, fragmentIndex);
             return `
-              <li>
+              <li class="demo-row">
                 <button class="demo-item ${fragmentIndex === ui.fragmentIndex ? 'is-active' : ''}" type="button" data-action="fragment-play" data-fragment-index="${fragmentIndex}">
                   <span>${renderInline(item)}</span>
                 </button>
+                <button class="script-edit-btn ${edited ? 'is-edited' : ''}" type="button" data-action="edit-fragment" data-fragment-index="${fragmentIndex}" title="${edited ? 'Editar paso de demo (editado)' : 'Editar paso de demo'}" aria-label="Editar fragmento ${fragmentIndex + 1}">✎</button>
               </li>`;
           }).join('')}
         </ol>
@@ -1169,6 +1275,7 @@
                 <span>Eco: <strong>${state.settings.echo ? `Sí · ${state.settings.echoPause} s` : 'No'}</strong></span>
                 <span>Velocidad: <strong>${Number(state.settings.rate).toFixed(2)}x</strong></span>
                 <button class="btn btn-ghost btn-sm" type="button" data-action="open-settings">Ajustes de voz</button>
+                ${fragments.length ? `<button class="btn btn-ghost btn-sm" type="button" data-action="edit-fragment" data-fragment-index="${ui.fragmentIndex}">✎ Editar texto</button>` : ''}
               </div>
             </div>
 
@@ -1506,6 +1613,7 @@
 
   function renderSettings() {
     const settings = state.settings;
+    const editedCount = Object.keys(scriptOverrides).length;
     const voiceOptions = ['<option value="">Voz automática en español</option>'];
     voices.forEach((voice) => {
       voiceOptions.push(`<option value="${escapeHtml(voice.voiceURI)}" ${voice.voiceURI === settings.voiceURI ? 'selected' : ''}>${escapeHtml(voice.name)} (${escapeHtml(voice.lang)})</option>`);
@@ -1594,6 +1702,12 @@
           <section class="card card-pad">
             <h3 style="margin:0 0 10px; font-family: var(--font-display); font-size:1.15rem;">Cómo funciona el audio</h3>
             <p class="settings-note">La voz usa el motor de voz integrado en tu navegador (Web Speech API). Si no hay voces en español instaladas, el sistema intentará con la voz predeterminada; instala una voz española desde la configuración de tu sistema para una mejor pronunciación.</p>
+          </section>
+          <section class="card card-pad">
+            <h3 style="margin:0 0 10px; font-family: var(--font-display); font-size:1.15rem;">Textos del guion editados</h3>
+            <p class="settings-note">En Diapositivas puedes corregir cualquier fragmento con el botón ✎. Las ediciones se guardan solo en este navegador; la voz de Diapositivas y Práctica las lee, pero los MP3 de Audio continuo deben regenerarse aparte.</p>
+            <p class="settings-note" style="margin-top:10px;">${editedCount ? `<strong>${editedCount}</strong> fragmento${editedCount === 1 ? '' : 's'} editado${editedCount === 1 ? '' : 's'} en este navegador.` : 'No hay fragmentos editados en este navegador.'}</p>
+            ${editedCount ? '<button class="btn btn-secondary btn-sm" type="button" data-action="reset-script-edits">Restaurar todos los textos originales</button>' : ''}
           </section>
           <section class="card card-pad danger-zone">
             <div class="section-head">
@@ -2062,7 +2176,7 @@
 
             <div class="audio-foot">
               <a class="btn btn-secondary btn-sm" href="${info.src}" download>Descargar este MP3</a>
-              <span>El guion completo dura 17:11 y se repite sin cortes.</span>
+              <span>El guion completo dura ${formatAudioTime(info.duration)} y se repite sin cortes.</span>
             </div>
           </section>
 
@@ -2432,6 +2546,69 @@
         const forSlide = tts.active && tts.context && tts.context.type === 'slides' && tts.context.slideIndex === ui.slideIndex;
         if (forSlide) audioNext();
         else selectFragment(ui.fragmentIndex + 1);
+        break;
+      }
+      case 'edit-fragment': {
+        const slide = slides[ui.slideIndex];
+        const fragments = slideFragments(slide);
+        if (!fragments.length) break;
+        stopAudio();
+        ui.editingFragment = clamp(Number(target.dataset.fragmentIndex) || 0, 0, fragments.length - 1);
+        ui.fragmentIndex = ui.editingFragment;
+        state.slides.lastFragment[slide.num] = ui.fragmentIndex;
+        saveState();
+        renderCurrentView({ preserveScroll: true });
+        const editor = app.querySelector('[data-script-editor]');
+        if (editor) {
+          editor.focus();
+          editor.setSelectionRange(editor.value.length, editor.value.length);
+        }
+        break;
+      }
+      case 'cancel-edit-fragment':
+        ui.editingFragment = null;
+        renderCurrentView({ preserveScroll: true });
+        break;
+      case 'save-fragment': {
+        const slide = slides[ui.slideIndex];
+        const targetInfo = fragmentTarget(slide, ui.editingFragment);
+        const editor = app.querySelector('[data-script-editor]');
+        if (!targetInfo || !editor) break;
+        const text = editor.value.replace(/\r\n/g, '\n').trim();
+        if (!text) {
+          showToast('El texto no puede quedar vacío.');
+          break;
+        }
+        const original = originalScriptTexts.get(targetInfo.key);
+        if (text === original) delete scriptOverrides[targetInfo.key];
+        else scriptOverrides[targetInfo.key] = text;
+        applyScriptOverrides();
+        saveScriptOverrides();
+        ui.editingFragment = null;
+        renderCurrentView({ preserveScroll: true });
+        showToast('Texto guardado en este navegador.');
+        break;
+      }
+      case 'restore-fragment': {
+        const slide = slides[ui.slideIndex];
+        const targetInfo = fragmentTarget(slide, ui.editingFragment);
+        if (!targetInfo) break;
+        delete scriptOverrides[targetInfo.key];
+        applyScriptOverrides();
+        saveScriptOverrides();
+        ui.editingFragment = null;
+        renderCurrentView({ preserveScroll: true });
+        showToast('Texto original restaurado.');
+        break;
+      }
+      case 'reset-script-edits': {
+        if (!window.confirm('¿Restaurar todos los textos originales del guion? Se perderán tus ediciones guardadas en este navegador.')) break;
+        scriptOverrides = {};
+        saveScriptOverrides();
+        applyScriptOverrides();
+        ui.editingFragment = null;
+        renderCurrentView({ preserveScroll: true });
+        showToast('Textos originales restaurados.');
         break;
       }
       case 'open-settings':
