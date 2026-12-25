@@ -204,7 +204,9 @@
     tickId: null,
     endsAt: null,
     selectedMinutes: 0,
-    seekTimeout: null
+    seekTimeout: null,
+    lastMediaSync: 0,
+    mediaPlaybackState: null
   };
 
   function parseDurationSeconds(text) {
@@ -624,16 +626,17 @@
     const pill = document.getElementById('tts-status');
     if (!pill) return;
     const continuousPlaying = Boolean(sleepEl && !sleepEl.paused && !sleepEl.ended);
+    let label = 'Audio en pausa';
+    let speaking = false;
     if (tts.active) {
-      pill.textContent = tts.echoPass === 1 && !tts.speaking ? 'Modo eco activo' : 'Reproduciendo audio';
-      pill.classList.add('is-speaking');
+      label = tts.echoPass === 1 && !tts.speaking ? 'Modo eco activo' : 'Reproduciendo audio';
+      speaking = true;
     } else if (continuousPlaying) {
-      pill.textContent = 'Audio continuo';
-      pill.classList.add('is-speaking');
-    } else {
-      pill.textContent = 'Audio en pausa';
-      pill.classList.remove('is-speaking');
+      label = 'Audio continuo';
+      speaking = true;
     }
+    if (pill.textContent !== label) pill.textContent = label;
+    if (pill.classList.contains('is-speaking') !== speaking) pill.classList.toggle('is-speaking', speaking);
   }
 
   function updateAudioWidgets() {
@@ -2130,10 +2133,20 @@
     }
   }
 
-  function updateMediaSessionState() {
+  function updateMediaSessionState(force = false) {
     if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    const playing = Boolean(sleepEl && !sleepEl.paused && !sleepEl.ended);
+    const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    // Mientras suena, el sistema solo necesita una posición por segundo; los
+    // eventos de pausa, seek y cambio de pista fuerzan una actualización inmediata.
+    if (playing && !force && now - sleepState.lastMediaSync < 1000) return;
+    sleepState.lastMediaSync = now;
     try {
-      navigator.mediaSession.playbackState = sleepEl && !sleepEl.paused && !sleepEl.ended ? 'playing' : 'paused';
+      const nextState = playing ? 'playing' : 'paused';
+      if (sleepState.mediaPlaybackState !== nextState) {
+        navigator.mediaSession.playbackState = nextState;
+        sleepState.mediaPlaybackState = nextState;
+      }
       if (sleepEl && Number.isFinite(sleepEl.duration) && sleepEl.duration > 0 && typeof navigator.mediaSession.setPositionState === 'function') {
         navigator.mediaSession.setPositionState({
           duration: sleepEl.duration,
@@ -2157,7 +2170,7 @@
     }
     applySleepAudioSettings();
     updateMediaSessionMetadata();
-    updateMediaSessionState();
+    updateMediaSessionState(true);
     syncSleepAudioUI();
   }
 
@@ -2199,6 +2212,7 @@
     const info = getSleepInfo();
     const duration = Number.isFinite(sleepEl.duration) && sleepEl.duration > 0 ? sleepEl.duration : info.duration;
     sleepEl.currentTime = clamp((sleepEl.currentTime || 0) + delta, 0, Math.max(0, duration - 0.1));
+    updateMediaSessionState(true);
     syncSleepAudioUI();
   }
 
@@ -2212,8 +2226,9 @@
 
   function updateSleepTimerUI() {
     const remaining = sleepState.endsAt ? Math.max(0, Math.ceil((sleepState.endsAt - Date.now()) / 1000)) : 0;
+    const label = sleepState.endsAt ? `Se pausa en ${formatAudioTime(remaining)}` : 'Temporizador apagado';
     document.querySelectorAll('[data-sleep-remaining]').forEach((el) => {
-      el.textContent = sleepState.endsAt ? `Se pausa en ${formatAudioTime(remaining)}` : 'Temporizador apagado';
+      if (el.textContent !== label) el.textContent = label;
     });
   }
 
@@ -2243,25 +2258,33 @@
     const playing = Boolean(sleepEl && !sleepEl.paused && !sleepEl.ended);
     const duration = sleepEl && Number.isFinite(sleepEl.duration) && sleepEl.duration > 0 ? sleepEl.duration : info.duration;
     const current = sleepEl && Number.isFinite(sleepEl.currentTime) ? sleepEl.currentTime : 0;
+    const playLabel = playing ? 'Pausar audio' : (current > 0.5 ? 'Continuar audio' : 'Reproducir audio');
     const playButton = app.querySelector('[data-action="audio-play"]');
-    if (playButton) playButton.textContent = playing ? 'Pausar audio' : (current > 0.5 ? 'Continuar audio' : 'Reproducir audio');
+    if (playButton && playButton.textContent !== playLabel) playButton.textContent = playLabel;
+    const currentLabel = formatAudioTime(current);
     const currentEl = app.querySelector('[data-audio-current]');
-    if (currentEl) currentEl.textContent = formatAudioTime(current);
+    if (currentEl && currentEl.textContent !== currentLabel) currentEl.textContent = currentLabel;
+    const durationLabel = formatAudioTime(duration);
     const durationEl = app.querySelector('[data-audio-duration]');
-    if (durationEl) durationEl.textContent = formatAudioTime(duration);
+    if (durationEl && durationEl.textContent !== durationLabel) durationEl.textContent = durationLabel;
     const seek = app.querySelector('[data-audio-seek]');
     if (seek) {
-      seek.max = String(Math.max(1, Math.floor(duration)));
-      seek.value = String(Math.floor(current));
+      const maxValue = String(Math.max(1, Math.floor(duration)));
+      const seekValue = String(Math.floor(current));
+      if (seek.max !== maxValue) seek.max = maxValue;
+      if (seek.value !== seekValue) seek.value = seekValue;
     }
     const loop = app.querySelector('[data-audio-loop]');
-    if (loop) loop.checked = state.audio.loop !== false;
+    const loopOn = state.audio.loop !== false;
+    if (loop && loop.checked !== loopOn) loop.checked = loopOn;
     const rate = app.querySelector('[data-audio-rate]');
-    if (rate) rate.value = String(clamp(Number(state.audio.rate) || 1, 0.75, 1.25));
+    const rateValue = String(clamp(Number(state.audio.rate) || 1, 0.75, 1.25));
+    if (rate && rate.value !== rateValue) rate.value = rateValue;
     app.querySelectorAll('[data-audio-track]').forEach((button) => {
       const active = button.dataset.track === state.audio.track;
-      button.classList.toggle('is-active', active);
-      button.setAttribute('aria-pressed', active ? 'true' : 'false');
+      if (button.classList.contains('is-active') !== active) button.classList.toggle('is-active', active);
+      const pressed = active ? 'true' : 'false';
+      if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
     });
     updateSleepTimerUI();
     updateTTSStatus();
@@ -2273,13 +2296,13 @@
     state.audio.loop = state.audio.loop !== false;
     state.audio.rate = clamp(Number(state.audio.rate) || 1, 0.75, 1.25);
     loadSleepTrack(track);
-    sleepEl.addEventListener('play', () => { syncSleepAudioUI(); updateMediaSessionState(); updateTTSStatus(); });
-    sleepEl.addEventListener('pause', () => { syncSleepAudioUI(); updateMediaSessionState(); updateTTSStatus(); });
-    sleepEl.addEventListener('ended', () => { syncSleepAudioUI(); updateMediaSessionState(); updateTTSStatus(); });
-    sleepEl.addEventListener('loadedmetadata', () => { syncSleepAudioUI(); updateMediaSessionState(); });
+    sleepEl.addEventListener('play', () => { syncSleepAudioUI(); updateMediaSessionState(true); updateTTSStatus(); });
+    sleepEl.addEventListener('pause', () => { syncSleepAudioUI(); updateMediaSessionState(true); updateTTSStatus(); });
+    sleepEl.addEventListener('ended', () => { syncSleepAudioUI(); updateMediaSessionState(true); updateTTSStatus(); });
+    sleepEl.addEventListener('loadedmetadata', () => { syncSleepAudioUI(); updateMediaSessionState(true); });
     sleepEl.addEventListener('durationchange', () => syncSleepAudioUI());
     sleepEl.addEventListener('timeupdate', () => { syncSleepAudioUI(); updateMediaSessionState(); });
-    sleepEl.addEventListener('ratechange', () => syncSleepAudioUI());
+    sleepEl.addEventListener('ratechange', () => { syncSleepAudioUI(); updateMediaSessionState(true); });
     sleepEl.addEventListener('error', () => showToast('No se pudo cargar el audio. Revisa que la carpeta audio esté disponible.'));
     updateMediaSessionMetadata();
   }
