@@ -16,14 +16,14 @@
       title: 'Guion completo',
       scope: '14 secciones · 17 min',
       desc: 'Todo el guion en orden, con títulos de diapositiva y pausas entre secciones.',
-      duration: 1027
+      duration: 1028
     },
     a: {
       src: 'audio/bloque-a.mp3',
       title: 'Bloque 1 · Expositor A',
       scope: 'Diapositivas 1–7 · 8 min',
       desc: 'Carátula, empresa, problema, objetivos, marco teórico, fundamentos, DAP y Pareto.',
-      duration: 499
+      duration: 501
     },
     b: {
       src: 'audio/bloque-b.mp3',

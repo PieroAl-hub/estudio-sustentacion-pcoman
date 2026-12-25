@@ -36,7 +36,7 @@ window.PCOMANDATA = {
       "blocks": [
         {
           "type": "p",
-          "text": "\"Buenos días a todos los miembros del jurado, instructores y estudiantes presentes. Somos **Piero Lampard Ñaupas Altamirano** y **Roits Altamirano Martínez**, estudiantes de la carrera de **Ingeniería de Software con Inteligencia Artificial**, y venimos a presentarles nuestro Proyecto de Mejora titulado: **‘Implementación de un sistema multiplataforma de gestión PCOMAN 2.0 con panel de control de equipos biomédicos en el mantenimiento preventivo y correctivo en el Hospital Santa Teresa de Abancay’**."
+          "text": "\"Buenos días con todos los miembros del jurado, instructores y estudiantes presentes. Soy **Piero Lampard Ñaupas Altamirano** y junto a mi compañero **Roits Altamirano Martínez**, siendo estudiantes de la carrera de **Ingeniería de Software con Inteligencia Artificial**, venimos a presentarles nuestro Proyecto de Mejora titulado: **‘Implementación de un sistema multiplataforma de gestión PCOMAN 2.0 con panel de control de equipos biomédicos en el mantenimiento preventivo y correctivo en el Hospital Santa Teresa de Abancay’**."
         },
         {
           "type": "p",
