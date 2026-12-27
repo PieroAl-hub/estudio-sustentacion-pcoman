@@ -99,11 +99,11 @@
     {
       id: 'echo',
       time: '20 min',
-      title: 'Práctica con eco',
-      desc: 'Escucha un fragmento, repítelo en voz alta y vuelve a escucharlo.',
-      links: [{ label: 'Abrir práctica', view: 'practice' }],
+      title: 'Repaso en voz alta',
+      desc: 'Escucha, repite y vuelve a leer las secciones con más cifras.',
+      links: [{ label: 'Abrir diapositivas', view: 'slides', slide: 0 }],
       tasks: [
-        { id: 'r4-1', text: 'Activar el modo eco y practicar los fragmentos con más números.' },
+        { id: 'r4-1', text: 'Repetir en voz alta las secciones con más cifras desde Diapositivas.' },
         { id: 'r4-2', text: 'Hacer una pasada sin mirar el texto para medir cuánto retienes.' }
       ]
     },
@@ -144,7 +144,6 @@
     route: { title: 'Ruta de 2 horas' },
     slides: { title: 'Diapositivas' },
     audio: { title: 'Audio continuo' },
-    practice: { title: 'Práctica y eco' },
     quiz: { title: 'Quiz' },
     qa: { title: 'Jurado Q&A' },
     mock: { title: 'Simulacro' },
@@ -164,8 +163,7 @@
       rate: 1,
       pitch: 1,
       echo: false,
-      echoPause: 3,
-      practiceShowText: true
+      echoPause: 3
     },
     lastView: 'home',
     lastSlide: 0
@@ -179,8 +177,6 @@
     view: VIEW_META[state.lastView] ? state.lastView : 'home',
     slideIndex: clamp(Number(state.lastSlide) || 0, 0, slides.length - 1),
     fragmentIndex: 0,
-    practiceSlideIndex: null,
-    practiceFragmentIndex: 0,
     qaIndex: clamp(Number(state.qa.index) || 0, 0, Math.max(0, ALL_QA.length - 1)),
     qaRevealed: false,
     quizResult: null,
@@ -356,7 +352,7 @@
           </div>
         </div>
         <textarea class="script-editor" data-script-editor rows="6" spellcheck="true">${escapeHtml(text)}</textarea>
-        <p class="script-editor-note">Se guarda en este navegador. La voz de Diapositivas y Práctica leerá este texto; los MP3 de Audio continuo no cambian automáticamente.</p>
+        <p class="script-editor-note">Se guarda en este navegador. La voz de Diapositivas leerá este texto; los MP3 de Audio continuo no cambian automáticamente.</p>
         <div class="script-editor-actions">
           <button class="btn btn-primary btn-sm" type="button" data-action="save-fragment">Guardar texto</button>
           <button class="btn btn-secondary btn-sm" type="button" data-action="cancel-edit-fragment">Cancelar</button>
@@ -566,9 +562,6 @@
       ui.fragmentIndex = tts.index;
       state.slides.lastFragment[slide.num] = tts.index;
       saveState();
-    } else if (tts.context.type === 'practice') {
-      ui.practiceSlideIndex = tts.context.slideIndex;
-      ui.practiceFragmentIndex = tts.index;
     }
   }
 
@@ -736,7 +729,6 @@
   function updateAudioWidgets() {
     updateTTSStatus();
     if (ui.view === 'slides') updateSlidesAudioUI();
-    if (ui.view === 'practice') updatePracticeWidgets();
   }
 
   function updateSlidesAudioUI() {
@@ -788,47 +780,6 @@
     }
   }
 
-  function updatePracticeWidgets() {
-    if (ui.view !== 'practice') return;
-    const slideIndex = clamp(Number(ui.practiceSlideIndex) || 0, 0, slides.length - 1);
-    const slide = slides[slideIndex];
-    const fragments = slideFragments(slide);
-    const forSlide = tts.active && tts.context && tts.context.type === 'practice' && tts.context.slideIndex === slideIndex;
-    const currentIndex = forSlide ? tts.index : clamp(ui.practiceFragmentIndex, 0, Math.max(0, fragments.length - 1));
-    if (forSlide) ui.practiceFragmentIndex = currentIndex;
-    const fragment = fragments[currentIndex] || { text: '' };
-    const waitingEcho = forSlide && tts.echoPass === 1 && !tts.speaking;
-
-    const textEl = app.querySelector('[data-practice-text]');
-    if (textEl) {
-      textEl.innerHTML = state.settings.practiceShowText
-        ? renderInline(fragment.text)
-        : '<em>Modo exposición: texto oculto. Escucha y repite en voz alta.</em>';
-    }
-
-    const counter = app.querySelector('[data-practice-counter]');
-    if (counter) {
-      if (forSlide) {
-        counter.textContent = waitingEcho
-          ? `Eco · repite en ${state.settings.echoPause} s`
-          : `Leyendo fragmento ${currentIndex + 1} de ${fragments.length}`;
-      } else {
-        counter.textContent = `Fragmento ${currentIndex + 1} de ${fragments.length}`;
-      }
-    }
-
-    const playButton = app.querySelector('[data-practice-play]');
-    if (playButton) {
-      playButton.innerHTML = forSlide ? '■ Detener' : '▶ Escuchar fragmento';
-    }
-
-    app.querySelectorAll('[data-practice-dot]').forEach((dot) => {
-      const index = Number(dot.dataset.index);
-      dot.classList.toggle('is-current', index === currentIndex);
-      dot.classList.toggle('is-done', index < currentIndex);
-    });
-  }
-
   function updateChrome() {
     const stats = getStats();
     const progressText = document.getElementById('sidebar-progress-text');
@@ -878,24 +829,6 @@
       saveState();
     }
 
-    if (view === 'practice') {
-      const requested = options.slide !== undefined && options.slide !== null && options.slide !== ''
-        ? Number(options.slide)
-        : ui.practiceSlideIndex;
-      if (Number.isFinite(Number(requested)) && requested !== null && requested !== undefined) {
-        const nextIndex = clamp(Number(requested), 0, slides.length - 1);
-        if (nextIndex !== ui.practiceSlideIndex || options.slide !== undefined) ui.practiceFragmentIndex = 0;
-        ui.practiceSlideIndex = nextIndex;
-      }
-      if (ui.practiceSlideIndex === null || !Number.isFinite(Number(ui.practiceSlideIndex))) {
-        ui.practiceSlideIndex = clamp(Number(state.lastSlide) || 0, 0, slides.length - 1);
-        ui.practiceFragmentIndex = 0;
-      }
-      ui.practiceSlideIndex = clamp(Number(ui.practiceSlideIndex), 0, slides.length - 1);
-      const fragments = slideFragments(slides[ui.practiceSlideIndex]);
-      ui.practiceFragmentIndex = clamp(Number(ui.practiceFragmentIndex) || 0, 0, Math.max(0, fragments.length - 1));
-    }
-
     if (view === 'qa') {
       ui.qaIndex = clamp(Number(ui.qaIndex) || 0, 0, Math.max(0, ALL_QA.length - 1));
       ui.qaRevealed = false;
@@ -938,47 +871,6 @@
     if (activeNode) activeNode.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
-  function openPractice(slideIndex) {
-    ui.practiceSlideIndex = clamp(Number(slideIndex) || 0, 0, slides.length - 1);
-    ui.practiceFragmentIndex = 0;
-    navigate('practice');
-  }
-
-  function togglePracticeAudio() {
-    if (!synthAvailable()) {
-      showToast('Este navegador no ofrece voz integrada. Prueba con Chrome, Edge o Firefox.');
-      return;
-    }
-    const slideIndex = clamp(Number(ui.practiceSlideIndex) || 0, 0, slides.length - 1);
-    if (tts.active && tts.context && tts.context.type === 'practice' && tts.context.slideIndex === slideIndex) {
-      stopAudio();
-      return;
-    }
-    const fragments = slideFragments(slides[slideIndex]);
-    startAudio({ type: 'practice', slideIndex }, fragments, ui.practiceFragmentIndex);
-  }
-
-  function movePractice(delta) {
-    const slideIndex = clamp(Number(ui.practiceSlideIndex) || 0, 0, slides.length - 1);
-    const fragments = slideFragments(slides[slideIndex]);
-    const forSlide = tts.active && tts.context && tts.context.type === 'practice' && tts.context.slideIndex === slideIndex;
-    if (forSlide) {
-      if (delta > 0) audioNext();
-      else audioPrev();
-      return;
-    }
-    const next = clamp(ui.practiceFragmentIndex + delta, 0, Math.max(0, fragments.length - 1));
-    ui.practiceFragmentIndex = next;
-    updatePracticeWidgets();
-  }
-
-  function startPracticeAt(index) {
-    const slideIndex = clamp(Number(ui.practiceSlideIndex) || 0, 0, slides.length - 1);
-    const fragments = slideFragments(slides[slideIndex]);
-    ui.practiceFragmentIndex = clamp(index, 0, Math.max(0, fragments.length - 1));
-    startAudio({ type: 'practice', slideIndex }, fragments, ui.practiceFragmentIndex);
-  }
-
   function routeBlockProgress(block) {
     const done = block.tasks.filter((task) => state.route.tasks[task.id]).length;
     return { done, total: block.tasks.length, complete: done === block.tasks.length };
@@ -993,10 +885,9 @@
       { num: '01', tone: '', title: 'Ruta de 2 horas', desc: 'Seis bloques cronometrados para llegar listo.', view: 'route' },
       { num: '02', tone: 'amber', title: 'Diapositivas', desc: 'Lee, escucha y repite el guion completo.', view: 'slides', slide: 0 },
       { num: '03', tone: 'blue', title: 'Audio continuo', desc: 'MP3 en bucle para escuchar con audífonos.', view: 'audio' },
-      { num: '04', tone: '', title: 'Práctica y eco', desc: 'Modo exposición y repetición guiada.', view: 'practice' },
-      { num: '05', tone: 'plain', title: 'Quiz', desc: `${quizCount} preguntas con explicación inmediata.`, view: 'quiz' },
-      { num: '06', tone: 'amber', title: 'Jurado Q&A', desc: `${qaCount} respuestas listas para la ronda de preguntas.`, view: 'qa' },
-      { num: '07', tone: 'plain', title: 'Simulacro', desc: 'Cronometra tu exposición de 20 minutos.', view: 'mock' }
+      { num: '04', tone: 'plain', title: 'Quiz', desc: `${quizCount} preguntas con explicación inmediata.`, view: 'quiz' },
+      { num: '05', tone: 'amber', title: 'Jurado Q&A', desc: `${qaCount} respuestas listas para la ronda de preguntas.`, view: 'qa' },
+      { num: '06', tone: 'plain', title: 'Simulacro', desc: 'Cronometra tu exposición de 20 minutos.', view: 'mock' }
     ];
     const miniRoute = ROUTE_PLAN.map((block) => {
       const progress = routeBlockProgress(block);
@@ -1017,7 +908,7 @@
           <div class="hero-copy">
             <div class="hero-kicker">Sustentación · 28 dic 2026 · ${escapeHtml(daysLabel)}</div>
             <h2>Estudia el guion. Escucha. Repite. <em>Llega seguro.</em></h2>
-            <p>Tu entrenador local para la sustentación de PCOMAN 2.0: guion, diapositivas, audio con voz, práctica con eco, quiz, preguntas del jurado y simulacro cronometrado.</p>
+            <p>Tu entrenador local para la sustentación de PCOMAN 2.0: guion, diapositivas, audio con voz, quiz, preguntas del jurado y simulacro cronometrado.</p>
             <div class="hero-badges">
               <span class="hero-badge">${slides.length} secciones</span>
               <span class="hero-badge">15 láminas del PPT</span>
@@ -1105,7 +996,7 @@
             <div class="section-head">
               <div>
                 <h2>Tu ruta de hoy</h2>
-                <p>Dos horas que cubren diagnóstico, solución, práctica y simulacro.</p>
+                <p>Dos horas que cubren diagnóstico, solución, repaso y simulacro.</p>
               </div>
               <button class="section-link" type="button" data-action="go" data-view="route">Ver plan completo →</button>
             </div>
@@ -1116,7 +1007,7 @@
             <p>El objetivo no es leer dos veces: es escuchar, repetir y recuperar de memoria.</p>
             <ol class="method-steps">
               <li>Escucha cada bloque con el texto delante.</li>
-              <li>Repite en voz alta sin mirar en la práctica con eco.</li>
+              <li>Repite en voz alta sin mirar el guion.</li>
               <li>Falla sin culpa en el quiz y vuelve a la fuente.</li>
               <li>Termina con un simulacro cronometrado.</li>
             </ol>
@@ -1241,7 +1132,7 @@
       <div class="slide-layout">
         <aside class="slide-sidebar" aria-label="Lista de diapositivas">
           <div class="slide-list">${sidebarItems}</div>
-          <div class="slide-sidebar-note">La barra lateral marca en ámbar las secciones que ya abriste. El audio sigue el orden del guion; usa eco en Práctica para repetir en voz alta.</div>
+          <div class="slide-sidebar-note">La barra lateral marca en ámbar las secciones que ya abriste. El audio sigue el orden del guion; activa Modo eco en Ajustes para repetir cada fragmento.</div>
         </aside>
 
         <section class="slide-main">
@@ -1293,104 +1184,8 @@
               <button class="btn btn-secondary btn-sm" type="button" data-action="slide-prev" ${ui.slideIndex === 0 ? 'disabled' : ''}>← Diapositiva anterior</button>
               <button class="btn btn-secondary btn-sm" type="button" data-action="slide-next" ${ui.slideIndex === slides.length - 1 ? 'disabled' : ''}>Diapositiva siguiente →</button>
             </div>
-            <button class="btn btn-secondary btn-sm" type="button" data-action="practice-slide" data-slide="${ui.slideIndex}">Practicar esta sección con eco →</button>
           </footer>
         </section>
-      </div>`;
-  }
-
-  function renderPractice() {
-    const slideIndex = clamp(Number(ui.practiceSlideIndex) || 0, 0, slides.length - 1);
-    const slide = slides[slideIndex];
-    const fragments = slideFragments(slide);
-    const currentIndex = clamp(ui.practiceFragmentIndex, 0, Math.max(0, fragments.length - 1));
-    const currentFragment = fragments[currentIndex] || { text: '' };
-    const speaker = slide.speaker === 'A' ? 'Expositor A' : 'Expositor B';
-    const slideOptions = slides.map((item, index) => {
-      const label = `${item.num2 ? `${item.num}–${item.num2}` : item.num}. ${item.title} (${item.duration})`;
-      return `<option value="${index}" ${index === slideIndex ? 'selected' : ''}>${escapeHtml(label)}</option>`;
-    }).join('');
-    const dots = fragments.map((fragment, index) => `
-      <button class="fragment-dot ${index === currentIndex ? 'is-current' : ''} ${index < currentIndex ? 'is-done' : ''}" type="button" data-action="practice-dot" data-index="${index}" data-practice-dot title="Fragmento ${index + 1}" aria-label="Ir al fragmento ${index + 1}"></button>`).join('');
-    const textMarkup = state.settings.practiceShowText
-      ? renderInline(currentFragment.text)
-      : '<em>Modo exposición: texto oculto. Escucha y repite en voz alta.</em>';
-
-    return `
-      <div class="stack">
-        <div class="section-head practice-header">
-          <div>
-            <h2>Práctica con eco</h2>
-            <p>Escucha un fragmento, repítelo en voz alta y vuelve a escucharlo. El objetivo es recuperar el guion sin leer.</p>
-          </div>
-          <button class="btn btn-secondary btn-sm" type="button" data-action="go" data-view="slides" data-slide="${slideIndex}">Ver guion completo</button>
-        </div>
-
-        <div class="practice-layout">
-          <section class="practice-stage">
-            <div class="practice-eyebrow">
-              <span class="badge">${escapeHtml(slideLabel(slide))}</span>
-              <span class="badge">${escapeHtml(speaker)}</span>
-              <span class="badge">${escapeHtml(slide.duration)}</span>
-              <span class="badge">${fragments.length} fragmentos</span>
-            </div>
-            <h3 class="practice-title">${escapeHtml(slide.title)}</h3>
-            <div class="practice-text" data-practice-text>${textMarkup}</div>
-            <div class="practice-controls">
-              <button class="btn btn-amber" type="button" data-action="practice-play" data-practice-play>▶ Escuchar fragmento</button>
-              <button class="btn btn-secondary btn-sm" type="button" data-action="practice-prev">← Anterior</button>
-              <button class="btn btn-secondary btn-sm" type="button" data-action="practice-next">Siguiente →</button>
-              <button class="btn btn-secondary btn-sm" type="button" data-action="practice-replay">↺ Repetir</button>
-            </div>
-            <div class="fragment-dots">${dots}</div>
-          </section>
-
-          <aside class="practice-side">
-            <div class="side-card">
-              <h3>Sección en práctica</h3>
-              <select class="practice-slide-select" data-practice-slide-select aria-label="Elegir diapositiva">
-                ${slideOptions}
-              </select>
-              <div class="practice-progress-row">
-                <span data-practice-counter>Fragmento ${currentIndex + 1} de ${Math.max(1, fragments.length)}</span>
-                <strong>${slideIndex + 1}/${slides.length}</strong>
-              </div>
-            </div>
-
-            <div class="side-card">
-              <h3>Opciones de repetición</h3>
-              <div class="toggle-row">
-                <div>
-                  <strong>Modo eco</strong>
-                  <span>Repite cada fragmento después de una pausa.</span>
-                </div>
-                <label class="switch" aria-label="Activar modo eco">
-                  <input type="checkbox" data-setting="echo" ${state.settings.echo ? 'checked' : ''}>
-                  <span class="switch-track"></span>
-                </label>
-              </div>
-              <div class="setting-field" style="margin-top:12px;">
-                <label for="practice-echo-pause">Pausa antes de repetir</label>
-                <div class="range-row">
-                  <input id="practice-echo-pause" type="range" min="1" max="10" step="1" value="${Number(state.settings.echoPause) || 3}" data-setting="echoPause">
-                  <span class="range-value" data-setting-value="echoPause">${Number(state.settings.echoPause) || 3} s</span>
-                </div>
-              </div>
-              <div class="toggle-row">
-                <div>
-                  <strong>Mostrar guion</strong>
-                  <span>Apágalo para practicar en modo exposición.</span>
-                </div>
-                <label class="switch" aria-label="Mostrar u ocultar el guion">
-                  <input type="checkbox" data-setting="practiceShowText" ${state.settings.practiceShowText ? 'checked' : ''}>
-                  <span class="switch-track"></span>
-                </label>
-              </div>
-            </div>
-
-            <div class="side-note">Si no aparece el texto mientras escuchas, activa <strong>Mostrar guion</strong>. El eco funciona mejor con audífonos: escucha, repite y deja que la voz vuelva a leer el fragmento.</div>
-          </aside>
-        </div>
       </div>`;
   }
 
@@ -1659,7 +1454,7 @@
           <section class="card card-pad">
             <div class="section-head">
               <div>
-                <h2>Modo eco y práctica</h2>
+                <h2>Modo eco</h2>
                 <p>Repite cada fragmento después de una pausa.</p>
               </div>
             </div>
@@ -1683,18 +1478,6 @@
               </div>
               <small>Con 3 a 5 segundos alcanza para repetir una frase corta. Súbelo para párrafos largos.</small>
             </div>
-            <div class="setting-field">
-              <div class="toggle-row" style="padding-bottom:0;">
-                <div>
-                  <strong>Mostrar guion en Práctica</strong>
-                  <span>Desactívalo para practicar con el texto oculto.</span>
-                </div>
-                <label class="switch" aria-label="Mostrar guion en práctica">
-                  <input type="checkbox" data-setting="practiceShowText" ${settings.practiceShowText ? 'checked' : ''}>
-                  <span class="switch-track"></span>
-                </label>
-              </div>
-            </div>
           </section>
         </div>
 
@@ -1705,7 +1488,7 @@
           </section>
           <section class="card card-pad">
             <h3 style="margin:0 0 10px; font-family: var(--font-display); font-size:1.15rem;">Textos del guion editados</h3>
-            <p class="settings-note">En Diapositivas puedes corregir cualquier fragmento con el botón ✎. Las ediciones se guardan solo en este navegador; la voz de Diapositivas y Práctica las lee, pero los MP3 de Audio continuo deben regenerarse aparte.</p>
+            <p class="settings-note">En Diapositivas puedes corregir cualquier fragmento con el botón ✎. Las ediciones se guardan solo en este navegador; la voz de Diapositivas las lee, pero los MP3 de Audio continuo deben regenerarse aparte.</p>
             <p class="settings-note" style="margin-top:10px;">${editedCount ? `<strong>${editedCount}</strong> fragmento${editedCount === 1 ? '' : 's'} editado${editedCount === 1 ? '' : 's'} en este navegador.` : 'No hay fragmentos editados en este navegador.'}</p>
             ${editedCount ? '<button class="btn btn-secondary btn-sm" type="button" data-action="reset-script-edits">Restaurar todos los textos originales</button>' : ''}
           </section>
@@ -2426,7 +2209,6 @@
     route: renderRoute,
     slides: renderSlides,
     audio: renderAudio,
-    practice: renderPractice,
     quiz: renderQuiz,
     qa: renderQA,
     mock: renderMock,
@@ -2482,8 +2264,6 @@
     ui.view = 'home';
     ui.slideIndex = 0;
     ui.fragmentIndex = 0;
-    ui.practiceSlideIndex = null;
-    ui.practiceFragmentIndex = 0;
     ui.qaIndex = 0;
     ui.qaRevealed = false;
     ui.quizResult = null;
@@ -2628,26 +2408,6 @@
         skipSleepAudio(15);
         break;
 
-      case 'practice-slide':
-        openPractice(Number(target.dataset.slide) || 0);
-        break;
-
-      case 'practice-play':
-        togglePracticeAudio();
-        break;
-      case 'practice-prev':
-        movePractice(-1);
-        break;
-      case 'practice-next':
-        movePractice(1);
-        break;
-      case 'practice-replay':
-        startPracticeAt(ui.practiceFragmentIndex);
-        break;
-      case 'practice-dot':
-        startPracticeAt(Number(target.dataset.index) || 0);
-        break;
-
       case 'quiz-start':
         startQuiz(target.dataset.mode || 'full');
         break;
@@ -2742,10 +2502,6 @@
       else delete state.route.tasks[taskId];
       saveState();
       renderCurrentView({ preserveScroll: true });
-      return;
-    }
-    if (target.matches('[data-practice-slide-select]')) {
-      openPractice(Number(target.value) || 0);
       return;
     }
     if (target.matches('[data-audio-loop]')) {
